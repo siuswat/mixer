@@ -1,14 +1,17 @@
-import { INGREDIENT_LIST, INGREDIENTS, RECIPES, TOOL_META } from '../game/recipes';
+import { MIXER_LIST, MIXER_SPECS } from '../game/mixers';
+import { INGREDIENT_LIST, INGREDIENTS, RECIPES } from '../game/recipes';
 import {
   CameraPreset,
   GameMode,
   GradeResult,
   IngredientId,
+  MixerModelId,
   MixerState,
   ToolType,
 } from '../types';
 
 export interface HudCallbacks {
+  onSelectMixer: (model: MixerModelId) => void;
   onModeChange: (mode: GameMode) => void;
   onCameraPreset: (preset: CameraPreset) => void;
   onToggleMute: () => void;
@@ -29,6 +32,9 @@ export class MixerHud {
   private root: HTMLElement;
   private cb: HudCallbacks;
 
+  private brandMarkEl: HTMLElement;
+  private brandSubEl: HTMLElement;
+  private mixerBtns = {} as Record<MixerModelId, HTMLButtonElement>;
   private modeBtns: Record<GameMode, HTMLButtonElement>;
   private camBtns: Record<CameraPreset, HTMLButtonElement>;
   private muteBtn: HTMLButtonElement;
@@ -62,10 +68,16 @@ export class MixerHud {
     this.root.innerHTML = `
       <header class="panel top-bar">
         <div class="brand">
-          <span class="brand-mark">KENWOOD</span>
-          <span class="brand-sub">CHEF XL · KVL4100S · 1200W</span>
+          <span class="brand-mark" id="brand-mark">KENWOOD</span>
+          <span class="brand-sub" id="brand-sub">CHEF XL · KVL4100S · 1200W</span>
         </div>
         <div class="top-groups">
+          <div class="seg-group" id="mixer-group" title="Switch Mixer (X)">
+            ${MIXER_LIST.map((id) => {
+              const s = MIXER_SPECS[id];
+              return `<button class="btn mixer-btn${id === 'kenwood' ? ' active' : ''}" data-mixer="${id}"><span class="mixer-swatch" style="background:${s.swatchColor}"></span><span>${s.shortName}</span></button>`;
+            }).join('')}
+          </div>
           <div class="seg-group" id="mode-group">
             <button class="btn active" data-mode="challenge">Recipe Challenge</button>
             <button class="btn" data-mode="sandbox">Free Studio</button>
@@ -118,6 +130,8 @@ export class MixerHud {
             <button class="spd-btn" data-spd="6">6</button>
             <button class="spd-btn" data-spd="7">7</button>
             <button class="spd-btn" data-spd="8">8</button>
+            <button class="spd-btn hidden" data-spd="9">9</button>
+            <button class="spd-btn hidden" data-spd="10">10</button>
             <button class="pulse-btn" id="pulse-btn" title="Hold Spacebar">PULSE</button>
           </div>
           <button class="btn-primary" id="serve-btn">Serve &amp; Grade</button>
@@ -157,6 +171,15 @@ export class MixerHud {
     `;
 
     // Bind top bar controls
+    this.brandMarkEl = this.q('#brand-mark');
+    this.brandSubEl = this.q('#brand-sub');
+
+    for (const id of MIXER_LIST) {
+      const btn = this.q<HTMLButtonElement>(`[data-mixer="${id}"]`);
+      btn.addEventListener('click', () => this.cb.onSelectMixer(id));
+      this.mixerBtns[id] = btn;
+    }
+
     this.modeBtns = {
       challenge: this.q('[data-mode="challenge"]'),
       sandbox: this.q('[data-mode="sandbox"]'),
@@ -275,6 +298,16 @@ export class MixerHud {
   }
 
   update(state: MixerState): void {
+    const spec = MIXER_SPECS[state.mixerModel];
+
+    // Brand & Mixer switcher
+    this.brandMarkEl.textContent = spec.brand;
+    this.brandSubEl.textContent = spec.modelLabel;
+    this.brandSubEl.style.color = spec.accentColor;
+    for (const id of MIXER_LIST) {
+      this.mixerBtns[id].classList.toggle('active', id === state.mixerModel);
+    }
+
     // Mode buttons
     (Object.keys(this.modeBtns) as GameMode[]).forEach((m) => {
       this.modeBtns[m].classList.toggle('active', m === state.mode);
@@ -288,7 +321,7 @@ export class MixerHud {
     if (this.recipeSelect.value !== recipe.id) {
       this.recipeSelect.value = recipe.id;
     }
-    this.recipeMetaEl.textContent = `Tool: ${TOOL_META[recipe.recommendedTool].name} · Speed ${recipe.recommendedSpeed[0]}–${recipe.recommendedSpeed[1]} · ${recipe.targetTexture}`;
+    this.recipeMetaEl.textContent = `Tool: ${spec.toolNames[recipe.recommendedTool]} · Speed ${recipe.recommendedSpeed[0]}–${recipe.recommendedSpeed[1]} · ${recipe.targetTexture}`;
 
     const reqMap = new Map<IngredientId, number>();
     let checklistHtml = '';
@@ -334,24 +367,27 @@ export class MixerHud {
     this.headBtn.classList.toggle('lifted', state.headLifted);
 
     this.guardBtn.textContent = state.splashguardOn
-      ? '🛡 Splashguard On (G)'
-      : '🛡 Splashguard Off (G)';
+      ? `🛡 ${spec.guardName} On (G)`
+      : `🛡 ${spec.guardName} Off (G)`;
     this.guardBtn.classList.toggle('on', state.splashguardOn);
 
     (Object.keys(this.toolBtns) as ToolType[]).forEach((t) => {
+      this.toolBtns[t].textContent = spec.toolNames[t];
       this.toolBtns[t].classList.toggle('active', t === state.tool);
     });
 
-    // Speed buttons
+    // Speed buttons (0..8 for Kenwood, 0..10 for KitchenAid)
     this.spdBtns.forEach((btn, idx) => {
+      btn.classList.toggle('hidden', idx > spec.maxSpeed);
       btn.classList.toggle('active', !state.pulsing && state.speed === idx);
     });
+    this.pulseBtn.textContent = spec.pulseLabel;
     this.pulseBtn.classList.toggle('active', state.pulsing);
 
     // Gauges
     const watts = Math.round(state.motorWatts);
-    this.wattsLabel.textContent = `${watts}W / 1200W`;
-    this.wattsFill.style.width = `${Math.min(100, (watts / 1200) * 100)}%`;
+    this.wattsLabel.textContent = `${watts}W / ${spec.maxWatts}W`;
+    this.wattsFill.style.width = `${Math.min(100, (watts / spec.maxWatts) * 100)}%`;
 
     const prog = Math.round(state.mixProgress);
     const progPct = Math.min(100, (state.mixProgress / 140) * 100);

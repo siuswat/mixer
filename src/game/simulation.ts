@@ -4,16 +4,17 @@ import {
   GradeResult,
   IngredientId,
   MixerEvent,
+  MixerModelId,
   MixerState,
   RGB,
   Recipe,
   ToolType,
 } from '../types';
+import { MIXER_SPECS } from './mixers';
 import {
   INGREDIENT_LIST,
   INGREDIENTS,
   RECIPES,
-  TOOL_META,
   getRecipeById,
 } from './recipes';
 
@@ -62,6 +63,7 @@ export class MixerSimulation {
 
   constructor() {
     this.state = {
+      mixerModel: 'kenwood',
       mode: 'challenge',
       activeRecipeId: RECIPES[0].id,
       headLifted: false,
@@ -106,6 +108,17 @@ export class MixerSimulation {
   setMode(mode: GameMode): void {
     this.state.mode = mode;
     this.updateHint();
+  }
+
+  setMixerModel(model: MixerModelId): void {
+    if (this.state.mixerModel === model) return;
+    this.state.mixerModel = model;
+    const spec = MIXER_SPECS[model];
+    if (this.state.speed > spec.maxSpeed) {
+      this.state.speed = spec.maxSpeed;
+    }
+    this.updateHint();
+    this.emit({ type: 'mixer' });
   }
 
   selectRecipe(recipeId: string): void {
@@ -168,7 +181,8 @@ export class MixerSimulation {
   }
 
   setSpeed(speed: number): void {
-    const clamped = clamp(Math.round(speed), 0, 8);
+    const spec = MIXER_SPECS[this.state.mixerModel];
+    const clamped = clamp(Math.round(speed), 0, spec.maxSpeed);
     if (this.state.headLifted && clamped > 0) {
       this.state.safetyInterlockFlash = 1;
       this.state.hint = 'Lower the mixer head first (H) before starting the motor!';
@@ -184,7 +198,7 @@ export class MixerSimulation {
   setPulsing(active: boolean): void {
     if (this.state.headLifted && active) {
       this.state.safetyInterlockFlash = 1;
-      this.state.hint = 'Lower the mixer head first (H) before using Pulse!';
+      this.state.hint = `Lower the mixer head first (H) before using ${MIXER_SPECS[this.state.mixerModel].pulseLabel}!`;
       return;
     }
     if (this.state.pulsing !== active) {
@@ -301,29 +315,38 @@ export class MixerSimulation {
     s.flourPuffIntensity = Math.max(0, s.flourPuffIntensity - dt * 1.4);
     s.splatterIntensity = Math.max(0, s.splatterIntensity - dt * 1.5);
 
-    const targetSpeed = s.headLifted ? 0 : s.pulsing ? 8.6 : s.speed;
+    const spec = MIXER_SPECS[s.mixerModel];
+    const targetSpeed = s.headLifted
+      ? 0
+      : s.pulsing
+        ? spec.maxSpeed * 1.07
+        : s.speed;
     const accel = targetSpeed > s.effectiveSpeed ? 5.2 : 4.1;
     s.effectiveSpeed += (targetSpeed - s.effectiveSpeed) * Math.min(1, accel * dt);
     if (s.effectiveSpeed < 0.02 && targetSpeed === 0) {
       s.effectiveSpeed = 0;
     }
 
-    // Load-adjusted RPM & realistic 1200W motor curve
+    // Normalized speed (0..1.07) keeps RPM and mixing pace balanced across 8- and 10-speed mixers
+    const normSpeed = s.effectiveSpeed / spec.maxSpeed;
+    const scaledSpeed = normSpeed * 8;
+
+    // Load-adjusted RPM & realistic motor curve (1200W Kenwood / 325W direct-drive KitchenAid)
     const hasContents = s.totalIngredients > 0;
     const viscFactor = hasContents ? s.mixture.viscosity : 0.05;
     const doughLoadMultiplier = s.mixture.isDough ? 1.38 : 1.0;
 
-    // Heavy dough slightly drags RPM unless the 1200W motor compensates
+    // Heavy dough slightly drags RPM unless the motor compensates
     const loadDrag = hasContents ? clamp(1 - viscFactor * 0.14, 0.78, 1) : 1;
-    s.effectiveRpm = s.effectiveSpeed * 18.5 * loadDrag;
+    s.effectiveRpm = scaledSpeed * 18.5 * loadDrag;
 
     if (s.effectiveSpeed <= 0.01) {
-      s.motorWatts = Math.max(0, s.motorWatts - 900 * dt);
+      s.motorWatts = Math.max(0, s.motorWatts - spec.maxWatts * 0.75 * dt);
       s.highLoadWarning = false;
     } else {
-      const noLoadWatts = 55 + s.effectiveSpeed * 38;
+      const noLoadWatts = 55 + scaledSpeed * 38;
       const contentWatts = hasContents
-        ? s.effectiveSpeed * (60 + viscFactor * 115) * doughLoadMultiplier *
+        ? scaledSpeed * (60 + viscFactor * 115) * doughLoadMultiplier *
           (0.65 + s.mixture.volume * 0.55)
         : 0;
       const toolDrag =
@@ -332,13 +355,14 @@ export class MixerSimulation {
           : s.tool === 'whisk' && s.mixture.isDough
             ? 1.32
             : 1.0;
-      const targetWatts = clamp(
+      const rawWatts1200 = clamp(
         (noLoadWatts + contentWatts) * toolDrag,
         0,
         1200,
       );
+      const targetWatts = (rawWatts1200 / 1200) * spec.maxWatts;
       s.motorWatts += (targetWatts - s.motorWatts) * Math.min(1, 6 * dt);
-      s.highLoadWarning = s.motorWatts > 980;
+      s.highLoadWarning = s.motorWatts > spec.maxWatts * 0.82;
     }
 
     // Advance planetary motion angles
@@ -368,11 +392,11 @@ export class MixerSimulation {
     const toolMatches = s.tool === expectedTool;
     s.wrongToolWarning = !toolMatches;
 
-    // Speed range scoring (challenge mode)
+    // Speed range scoring (challenge mode) — normalize KitchenAid 10-speed to 8-speed band
     const [minSpd, maxSpd] = recipe.recommendedSpeed;
     this.speedSamples += dt;
     if (
-      (s.effectiveSpeed >= minSpd - 0.5 && s.effectiveSpeed <= maxSpd + 0.6) ||
+      (scaledSpeed >= minSpd - 0.5 && scaledSpeed <= maxSpd + 0.6) ||
       s.pulsing
     ) {
       this.inRangeSamples += dt;
@@ -382,7 +406,7 @@ export class MixerSimulation {
 
     // Unmixed dry/wet incorporation
     const toolEff = toolMatches ? 1.18 : 0.62;
-    const speedFactor = 0.25 + s.effectiveSpeed * 0.18;
+    const speedFactor = 0.25 + scaledSpeed * 0.18;
     const incorporationRate = 0.26 * toolEff * speedFactor;
 
     s.mixture.unmixedDry = Math.max(
@@ -400,14 +424,14 @@ export class MixerSimulation {
     );
 
     // Mess / dust / splatter mechanic when running fast without splashguard
-    if (!s.splashguardOn && s.effectiveSpeed >= 4.2) {
+    if (!s.splashguardOn && scaledSpeed >= 4.2) {
       if (s.mixture.unmixedDry > 0.12) {
-        const puff = clamp((s.effectiveSpeed - 3.5) / 4.5, 0.25, 1) *
+        const puff = clamp((scaledSpeed - 3.5) / 4.5, 0.25, 1) *
           clamp(s.mixture.unmixedDry * 1.5, 0.2, 1);
         s.flourPuffIntensity = Math.max(s.flourPuffIntensity, puff);
         s.cleanliness = clamp(s.cleanliness - dt * (5.5 + puff * 6), 0, 100);
-      } else if (s.mixture.viscosity < 0.38 && s.effectiveSpeed >= 6.0) {
-        const splat = clamp((s.effectiveSpeed - 5.5) / 3.0, 0.2, 0.9);
+      } else if (s.mixture.viscosity < 0.38 && scaledSpeed >= 6.0) {
+        const splat = clamp((scaledSpeed - 5.5) / 3.0, 0.2, 0.9);
         s.splatterIntensity = Math.max(s.splatterIntensity, splat);
         s.cleanliness = clamp(s.cleanliness - dt * (2.6 + splat * 4.5), 0, 100);
       }
@@ -424,7 +448,7 @@ export class MixerSimulation {
           : 0.004;
     if (s.mixProgress < 116) {
       s.mixture.aeration = clamp(
-        s.mixture.aeration + aerateRate * (s.effectiveSpeed / 5) * dt,
+        s.mixture.aeration + aerateRate * (scaledSpeed / 5) * dt,
         0,
         1,
       );
@@ -434,7 +458,7 @@ export class MixerSimulation {
     }
 
     // Mix progress advances into 80..110 sweet spot, and beyond 115 if left spinning
-    const baseMixSpeed = (2.6 + s.effectiveSpeed * 1.25) * toolEff;
+    const baseMixSpeed = (2.6 + scaledSpeed * 1.25) * toolEff;
     const batchDamping = clamp(1.12 - s.mixture.volume * 0.28, 0.65, 1.08);
     s.mixProgress = clamp(
       s.mixProgress + baseMixSpeed * batchDamping * dt,
@@ -453,6 +477,7 @@ export class MixerSimulation {
 
   private updateHint(): void {
     const s = this.state;
+    const spec = MIXER_SPECS[s.mixerModel];
     if (s.safetyInterlockFlash > 0.35) return;
 
     if (s.headLifted) {
@@ -464,8 +489,8 @@ export class MixerSimulation {
       const recipe = this.getActiveRecipe();
       s.hint =
         s.mode === 'challenge'
-          ? `Select ${TOOL_META[recipe.recommendedTool].name} and add ingredients for ${recipe.name}.`
-          : 'Free Studio: add any ingredients to the 6.7L bowl and experiment!';
+          ? `Select ${spec.toolNames[recipe.recommendedTool]} and add ingredients for ${recipe.name}.`
+          : 'Free Studio: add any ingredients to the bowl and experiment!';
       return;
     }
 
@@ -480,12 +505,12 @@ export class MixerSimulation {
     }
 
     if (!s.splashguardOn && s.mixture.unmixedDry > 0.2 && s.effectiveSpeed >= 4) {
-      s.hint = 'Flour cloud alert! Snap on the Splashguard (G) or slow down.';
+      s.hint = `Flour cloud alert! Snap on the ${spec.guardName} (G) or slow down.`;
       return;
     }
 
     if (s.highLoadWarning) {
-      s.hint = 'Heavy 1200W load! Drop down to speeds 1–3 for smoother kneading.';
+      s.hint = `Heavy ${spec.maxWatts}W load! Drop down to speeds 1–3 for smoother kneading.`;
       return;
     }
 
@@ -500,22 +525,23 @@ export class MixerSimulation {
         return;
       }
       if (s.tool !== recipe.recommendedTool) {
-        s.hint = `Tip: swap to the ${TOOL_META[recipe.recommendedTool].name} for best texture!`;
+        s.hint = `Tip: swap to the ${spec.toolNames[recipe.recommendedTool]} for best texture!`;
         return;
       }
       const [lo, hi] = recipe.recommendedSpeed;
       if (s.speed === 0 && !s.pulsing) {
-        s.hint = `Ready! Turn dial to speed ${lo}–${hi} (or hold Space to Pulse).`;
+        s.hint = `Ready! Set speed ${lo}–${hi} (or hold Space for ${spec.pulseLabel}).`;
         return;
       }
       s.hint = `Mixing toward 80–110% sweet spot (${Math.round(s.mixProgress)}%).`;
     } else {
-      s.hint = `Mixing at speed ${s.pulsing ? 'P' : s.speed} · ${Math.round(s.motorWatts)}W.`;
+      s.hint = `Mixing at speed ${s.pulsing ? spec.pulseLabel : s.speed} · ${Math.round(s.motorWatts)}W.`;
     }
   }
 
   evaluateRecipe(): GradeResult {
     const s = this.state;
+    const spec = MIXER_SPECS[s.mixerModel];
     const recipe = this.getActiveRecipe();
     const notes: string[] = [];
 
@@ -528,10 +554,10 @@ export class MixerSimulation {
     if (s.tool !== recipe.recommendedTool) {
       toolScore = 9;
       notes.push(
-        `Used ${TOOL_META[s.tool].name} instead of the recommended ${TOOL_META[recipe.recommendedTool].name}.`,
+        `Used ${spec.toolNames[s.tool]} instead of the recommended ${spec.toolNames[recipe.recommendedTool]}.`,
       );
     } else {
-      notes.push(`Great choice using the ${TOOL_META[s.tool].name}!`);
+      notes.push(`Great choice using the ${spec.toolNames[s.tool]}!`);
     }
 
     // 2. Ingredients Accuracy (0..35)
@@ -584,7 +610,7 @@ export class MixerSimulation {
     // 4. Cleanliness (0..15)
     const cleanlinessScore = Math.round((s.cleanliness / 100) * 15);
     if (s.cleanliness < 80) {
-      notes.push('Flour clouds or splatters lowered bench cleanliness — try the Splashguard!');
+      notes.push(`Flour clouds or splatters lowered bench cleanliness — try the ${spec.guardName}!`);
     } else {
       notes.push('Spotless countertop!');
     }
@@ -606,12 +632,12 @@ export class MixerSimulation {
 
     const summary =
       rank === 'S'
-        ? 'Master Baker! Michelin-worthy Chef XL technique.'
+        ? `Master Baker! Michelin-worthy ${spec.shortName} technique.`
         : rank === 'A'
           ? 'Delicious result! Almost flawless control.'
           : rank === 'B'
             ? 'Tasty batch! Watch your tool and sweet spot.'
-            : 'Kitchen chaos! Retry with the Splashguard & right tool.';
+            : `Kitchen chaos! Retry with the ${spec.guardName} & right tool.`;
 
     this.emit({ type: 'complete' });
 

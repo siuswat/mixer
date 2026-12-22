@@ -1,6 +1,8 @@
-# Kenwood Chef XL KVL4100S — 3D Kitchen Mixer Game
+# 3D Kitchen Stand Mixer Game — Kenwood Chef XL & KitchenAid Artisan
 
-An interactive 3D stand-mixer baking game inspired by the **Kenwood Chef XL KVL4100S** (1200W brushed-silver kitchen machine, 6.7L stainless steel bowl, 8 speeds + Pulse, Total Mix planetary action, splashguard with feed chute, and K-Beater / Dough Hook / Balloon Whisk).
+An interactive 3D stand-mixer baking game featuring two switchable iconic stand mixers:
+1. **Kenwood Chef XL KVL4100S** — 1200W brushed-silver kitchen machine, 6.7L stainless steel bowl, 8 speeds + Pulse, splashguard, and `K-Beater` / `Dough Hook` / `Balloon Whisk`.
+2. **KitchenAid Artisan (Blue)** — 325W glossy enameled blue tilt-head stand mixer, 5-quart polished stainless bowl with welded C-handle, chrome trim band, 10-speed slide lever + Boost, pouring shield, and white-coated `Flat Beater` / `C-Dough Hook` / `6-Wire Whip`.
 
 ## Play Online
 
@@ -35,8 +37,9 @@ npm run build
 
 | Key | Action |
 | --- | --- |
-| `0`–`8` | Set mixing speed (`O` off to speed `8`) |
-| `Space` (hold) | Pulse function |
+| `X` | Switch mixer (`Kenwood XL` / `KitchenAid Blue`) |
+| `0`–`8` (`9`, `=` on KitchenAid) | Set mixing speed (`O` off to max speed) |
+| `Space` (hold) | Pulse / Boost function |
 | `H` | Lift / lower mixer head (safety interlock stops motor) |
 | `G` | Toggle transparent splashguard |
 | `V` | Cycle camera presets (`Hero`, `Bowl`, `Dial`, `Side`) |

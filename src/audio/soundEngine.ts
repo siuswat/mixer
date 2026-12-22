@@ -95,15 +95,15 @@ export class SoundEngine {
     return this.muted;
   }
 
-  updateMotor(effectiveSpeed: number, motorWatts: number): void {
+  updateMotor(effectiveSpeed: number, motorWatts: number, maxSpeed = 8, maxWatts = 1200): void {
     if (!this.ctx || !this.motorOsc || !this.gearOsc || !this.motorGain || !this.gearGain || !this.noiseFilter || !this.noiseGain) {
       return;
     }
 
     const t = this.ctx.currentTime;
     const active = effectiveSpeed > 0.08;
-    const speedNorm = Math.min(1, effectiveSpeed / 8.5);
-    const loadNorm = Math.min(1, motorWatts / 1200);
+    const speedNorm = Math.min(1, effectiveSpeed / (maxSpeed * 1.06));
+    const loadNorm = Math.min(1, motorWatts / maxWatts);
 
     if (!active) {
       this.motorGain.gain.setTargetAtTime(0, t, 0.09);

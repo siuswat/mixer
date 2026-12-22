@@ -1,9 +1,11 @@
 import './style.css';
 import { SoundEngine } from './audio/soundEngine';
+import { MIXER_SPECS } from './game/mixers';
 import { RECIPES } from './game/recipes';
 import { MixerSimulation } from './game/simulation';
 import { BowlSimulator } from './scene/bowlSim';
 import { KitchenScene } from './scene/kitchen';
+import { KitchenAidMixerModel } from './scene/kitchenAidModel';
 import { KenwoodMixerModel } from './scene/mixerModel';
 import { MixerHud } from './ui/hud';
 
@@ -12,10 +14,13 @@ const hudRoot = document.getElementById('hud') as HTMLElement;
 
 const sim = new MixerSimulation();
 const kitchen = new KitchenScene(canvas);
-const mixerModel = new KenwoodMixerModel();
-kitchen.scene.add(mixerModel.root);
+const kenwoodModel = new KenwoodMixerModel();
+const kitchenAidModel = new KitchenAidMixerModel();
+kitchenAidModel.root.visible = false;
+kitchen.scene.add(kenwoodModel.root);
+kitchen.scene.add(kitchenAidModel.root);
 
-const bowlSim = new BowlSimulator(mixerModel.bowlCenterWorld);
+const bowlSim = new BowlSimulator(kenwoodModel.bowlCenterWorld);
 kitchen.scene.add(bowlSim.group);
 
 const sound = new SoundEngine();
@@ -34,6 +39,9 @@ sim.onEvent((ev) => {
     case 'splashguard':
       sound.playToolSnap();
       break;
+    case 'mixer':
+      sound.playToolSnap();
+      break;
     case 'pour':
       if (ev.ingredient) bowlSim.spawnIngredientPour(ev.ingredient);
       if (ev.sound) sound.playPour(ev.sound);
@@ -48,6 +56,10 @@ sim.onEvent((ev) => {
 });
 
 const hud = new MixerHud(hudRoot, {
+  onSelectMixer: (model) => {
+    sound.unlock();
+    sim.setMixerModel(model);
+  },
   onModeChange: (mode) => {
     sound.unlock();
     sim.setMode(mode);
@@ -114,15 +126,21 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   const key = e.key.toLowerCase();
-  if (key >= '0' && key <= '8') {
+  if (key >= '0' && key <= '9') {
     sound.unlock();
     sim.setSpeed(Number(key));
+  } else if (key === '=' && sim.state.mixerModel === 'kitchenaid') {
+    sound.unlock();
+    sim.setSpeed(10);
   } else if (e.code === 'Space') {
     e.preventDefault();
     if (!e.repeat) {
       sound.unlock();
       sim.setPulsing(true);
     }
+  } else if (key === 'x') {
+    sound.unlock();
+    sim.setMixerModel(sim.state.mixerModel === 'kenwood' ? 'kitchenaid' : 'kenwood');
   } else if (key === 'h') {
     sound.unlock();
     sim.toggleHeadLift();
@@ -158,9 +176,16 @@ function animate(now: number): void {
   lastTime = now;
 
   sim.step(dt);
-  mixerModel.update(sim.state, dt);
+  const activeSpec = MIXER_SPECS[sim.state.mixerModel];
+  kenwoodModel.root.visible = sim.state.mixerModel === 'kenwood';
+  kitchenAidModel.root.visible = sim.state.mixerModel === 'kitchenaid';
+  if (sim.state.mixerModel === 'kenwood') {
+    kenwoodModel.update(sim.state, dt);
+  } else {
+    kitchenAidModel.update(sim.state, dt);
+  }
   bowlSim.update(sim.state, dt);
-  sound.updateMotor(sim.state.effectiveSpeed, sim.state.motorWatts);
+  sound.updateMotor(sim.state.effectiveSpeed, sim.state.motorWatts, activeSpec.maxSpeed, activeSpec.maxWatts);
   kitchen.update(dt);
 
   hudAccum += dt;

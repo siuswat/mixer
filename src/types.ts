@@ -1,5 +1,7 @@
 export type ToolType = 'k-beater' | 'dough-hook' | 'whisk';
 
+export type MixerModelId = 'kenwood' | 'kitchenaid';
+
 export type IngredientId =
   | 'flour'
   | 'sugar'
@@ -74,6 +76,7 @@ export interface MixerEvent {
     | 'head'
     | 'tool'
     | 'splashguard'
+    | 'mixer'
     | 'complete'
     | 'reset';
   ingredient?: IngredientId;
@@ -83,6 +86,7 @@ export interface MixerEvent {
 }
 
 export interface MixerState {
+  mixerModel: MixerModelId;
   mode: GameMode;
   activeRecipeId: string;
   headLifted: boolean;
