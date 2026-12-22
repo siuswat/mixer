@@ -14,8 +14,8 @@ const CAMERA_PRESETS: Record<CameraPreset, CamPose> = {
     target: new THREE.Vector3(0.05, 1.15, 0.0),
   },
   bowl: {
-    pos: new THREE.Vector3(1.15, 2.85, 2.1),
-    target: new THREE.Vector3(-0.78, 0.85, 0.0),
+    pos: new THREE.Vector3(-2.25, 2.55, 2.05),
+    target: new THREE.Vector3(-0.78, 0.72, 0.0),
   },
   dial: {
     pos: new THREE.Vector3(1.85, 1.55, 2.45),
@@ -37,13 +37,13 @@ function createTerrazzoTexture(): {
   c.height = size;
   const ctx = c.getContext('2d')!;
 
-  ctx.fillStyle = '#ebe6dc';
+  ctx.fillStyle = '#cdb89c';
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle warm marble veining
-  for (let i = 0; i < 45; i++) {
+  // Subtle warm travertine/stone mineral veining
+  for (let i = 0; i < 48; i++) {
     ctx.strokeStyle =
-      i % 2 === 0 ? 'rgba(182, 173, 158, 0.14)' : 'rgba(255, 252, 245, 0.25)';
+      i % 2 === 0 ? 'rgba(130, 108, 82, 0.16)' : 'rgba(245, 232, 212, 0.22)';
     ctx.lineWidth = 2 + Math.random() * 6;
     ctx.beginPath();
     const x0 = Math.random() * size;
@@ -61,7 +61,7 @@ function createTerrazzoTexture(): {
   }
 
   // Terrazzo mineral flecks
-  const colors = ['#c9c0b2', '#dfd8cc', '#9c9387', '#b59d82', '#f7f4ee'];
+  const colors = ['#a89275', '#d9c8b0', '#7e6f5e', '#9c7e5e', '#ede2d0'];
   for (let i = 0; i < 650; i++) {
     ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
     const x = Math.random() * size;
@@ -103,7 +103,7 @@ function createBacksplashTileTexture(): THREE.CanvasTexture {
   c.height = 512;
   const ctx = c.getContext('2d')!;
 
-  ctx.fillStyle = '#d8d2c6';
+  ctx.fillStyle = '#c4baa8';
   ctx.fillRect(0, 0, 512, 512);
 
   const rows = 8;
@@ -114,8 +114,8 @@ function createBacksplashTileTexture(): THREE.CanvasTexture {
   for (let r = 0; r < rows; r++) {
     const offset = r % 2 === 0 ? 0 : tileW / 2;
     for (let col = -1; col <= cols; col++) {
-      const shade = 240 + Math.floor((Math.random() - 0.5) * 12);
-      ctx.fillStyle = `rgb(${shade}, ${shade - 3}, ${shade - 9})`;
+      const shade = 223 + Math.floor((Math.random() - 0.5) * 12);
+      ctx.fillStyle = `rgb(${shade}, ${shade - 9}, ${shade - 24})`;
       const x = col * tileW + offset + 3;
       const y = r * tileH + 3;
       ctx.fillRect(x, y, tileW - 6, tileH - 6);
@@ -182,17 +182,17 @@ export class KitchenScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 0.96;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#eae4d8');
-    this.scene.fog = new THREE.Fog('#eae4d8', 11, 24);
+    this.scene.background = new THREE.Color('#ddd4c4');
+    this.scene.fog = new THREE.Fog('#ddd4c4', 11, 24);
 
     // Bright studio environment reflection map for silver metal & stainless steel
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = envTex;
-    this.scene.environmentIntensity = 0.85;
+    this.scene.environmentIntensity = 0.72;
     pmrem.dispose();
 
     const width = canvas.clientWidth || window.innerWidth;
@@ -222,12 +222,12 @@ export class KitchenScene {
 
   private setupLights(): void {
     // Warm sunlit morning kitchen hemisphere light
-    const hemi = new THREE.HemisphereLight('#fffbf0', '#b8ab97', 0.95);
+    const hemi = new THREE.HemisphereLight('#fffaf0', '#968670', 0.68);
     hemi.position.set(0, 8, 0);
     this.scene.add(hemi);
 
     // Primary window key light
-    const key = new THREE.DirectionalLight('#fff5e4', 2.25);
+    const key = new THREE.DirectionalLight('#fff2dd', 2.35);
     key.position.set(4.5, 6.2, 3.8);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -243,12 +243,12 @@ export class KitchenScene {
     this.scene.add(key);
 
     // Cool sky fill light from opposite side for brushed aluminum contrast
-    const fill = new THREE.DirectionalLight('#dce9f8', 0.8);
+    const fill = new THREE.DirectionalLight('#bdd6f0', 0.72);
     fill.position.set(-4.2, 3.2, -1.8);
     this.scene.add(fill);
 
-    // Subtle rim light behind the mixer silhouette
-    const rim = new THREE.DirectionalLight('#fff2db', 0.95);
+    // Subtle steel rim light behind the mixer silhouette
+    const rim = new THREE.DirectionalLight('#e8f1fa', 1.15);
     rim.position.set(-1.5, 3.8, -4.5);
     this.scene.add(rim);
   }

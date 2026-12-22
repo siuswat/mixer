@@ -26,13 +26,62 @@ function bowlRadiusAtHeight(localY: number): number {
   return 0.45 + Math.pow(t, 0.56) * 0.34;
 }
 
+function createSwirlTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#d6d2c8';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.translate(size / 2, size / 2);
+  // Subtle concentric marble swirls so mixing rotation reads crisply
+  for (let i = 0; i < 16; i++) {
+    const startA = (i / 16) * Math.PI * 2;
+    ctx.strokeStyle =
+      i % 2 === 0 ? 'rgba(255, 252, 240, 0.55)' : 'rgba(130, 110, 82, 0.28)';
+    ctx.lineWidth = 6 + (i % 3) * 4;
+    ctx.beginPath();
+    for (let t = 0; t <= 22; t++) {
+      const f = t / 22;
+      const r = 8 + f * 116;
+      const a = startA + f * 2.4;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (t === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // Soft tonal vignette toward rim
+  const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, 128);
+  grad.addColorStop(0, 'rgba(255,255,255,0.12)');
+  grad.addColorStop(0.75, 'rgba(180,165,140,0.0)');
+  grad.addColorStop(1, 'rgba(105,88,65,0.28)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 128, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.center.set(0.5, 0.5);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class BowlSimulator {
   group = new THREE.Group();
 
   private mixtureMesh: THREE.Mesh;
   private mixtureGeo: THREE.BufferGeometry;
   private mixtureMat: THREE.MeshStandardMaterial;
-  private baseCoords: Array<{ rNorm: number; theta: number }> = [];
+  private swirlTex: THREE.CanvasTexture;
+  private baseCoords: Array<{ rNorm: number; theta: number; isSkirt: boolean }> = [];
+  private chunkGroup = new THREE.Group();
+  private chunkMeshes: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; angle: number; dist: number; phase: number }> = [];
 
   private particleGeo: THREE.BufferGeometry;
   private particlePoints: THREE.Points;
@@ -55,7 +104,7 @@ export class BowlSimulator {
     // Center vertex (0)
     positions.push(0, 0, 0);
     uvs.push(0.5, 0.5);
-    this.baseCoords.push({ rNorm: 0, theta: 0 });
+    this.baseCoords.push({ rNorm: 0, theta: 0, isSkirt: false });
 
     for (let r = 1; r <= radialSegs; r++) {
       const rNorm = r / radialSegs;
@@ -63,8 +112,16 @@ export class BowlSimulator {
         const theta = (a / angularSegs) * Math.PI * 2;
         positions.push(Math.cos(theta) * rNorm * 0.5, 0, Math.sin(theta) * rNorm * 0.5);
         uvs.push(0.5 + Math.cos(theta) * rNorm * 0.5, 0.5 + Math.sin(theta) * rNorm * 0.5);
-        this.baseCoords.push({ rNorm, theta });
+        this.baseCoords.push({ rNorm, theta, isSkirt: false });
       }
+    }
+
+    // Extra outer skirt ring descending cleanly along bowl wall to prevent floating edges
+    for (let a = 0; a < angularSegs; a++) {
+      const theta = (a / angularSegs) * Math.PI * 2;
+      positions.push(Math.cos(theta) * 0.5, -0.1, Math.sin(theta) * 0.5);
+      uvs.push(0.5 + Math.cos(theta) * 0.5, 0.5 + Math.sin(theta) * 0.5);
+      this.baseCoords.push({ rNorm: 1.0, theta, isSkirt: true });
     }
 
     // Center fan
@@ -73,8 +130,8 @@ export class BowlSimulator {
       indices.push(0, 1 + next, 1 + a);
     }
 
-    // Concentric rings
-    for (let r = 1; r < radialSegs; r++) {
+    // Concentric rings + skirt ring
+    for (let r = 1; r <= radialSegs; r++) {
       const ringA = 1 + (r - 1) * angularSegs;
       const ringB = 1 + r * angularSegs;
       for (let a = 0; a < angularSegs; a++) {
@@ -90,9 +147,11 @@ export class BowlSimulator {
     this.mixtureGeo.setIndex(indices);
     this.mixtureGeo.computeVertexNormals();
 
+    this.swirlTex = createSwirlTexture();
     this.mixtureMat = new THREE.MeshStandardMaterial({
-      color: '#f4eee0',
-      roughness: 0.75,
+      color: '#f0cf82',
+      map: this.swirlTex,
+      roughness: 0.45,
       metalness: 0.02,
       side: THREE.DoubleSide,
     });
@@ -102,6 +161,24 @@ export class BowlSimulator {
     this.mixtureMesh.receiveShadow = true;
     this.mixtureMesh.visible = false;
     this.group.add(this.mixtureMesh);
+
+    // Visible unmixed ingredient chunks (butter pats, egg yolks, flour mounds)
+    const chunkGeo = new THREE.SphereGeometry(0.11, 14, 12);
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshStandardMaterial({ color: '#f6d25a', roughness: 0.35 });
+      const mesh = new THREE.Mesh(chunkGeo, mat);
+      mesh.scale.set(1.15, 0.58, 1.0);
+      mesh.visible = false;
+      this.chunkGroup.add(mesh);
+      this.chunkMeshes.push({
+        mesh,
+        mat,
+        angle: (i / 6) * Math.PI * 2 + 0.3,
+        dist: 0.24 + (i % 2) * 0.14,
+        phase: i * 1.1,
+      });
+    }
+    this.group.add(this.chunkGroup);
 
     // Particle pool (falling ingredients + flour clouds + wet splatters)
     this.posAttr = new Float32Array(MAX_PARTICLES * 3);
@@ -153,6 +230,7 @@ export class BowlSimulator {
   clearParticles(): void {
     this.particles = [];
     this.mixtureMesh.visible = false;
+    for (const c of this.chunkMeshes) c.mesh.visible = false;
   }
 
   update(state: MixerState, dt: number): void {
@@ -160,28 +238,37 @@ export class BowlSimulator {
 
     if (state.totalIngredients === 0 || m.volume <= 0.01) {
       this.mixtureMesh.visible = false;
+      for (const c of this.chunkMeshes) c.mesh.visible = false;
     } else {
       this.mixtureMesh.visible = true;
 
-      // Volume + whipped aeration raises the height inside the 6.7L bowl
-      const aeratedBoost = m.aeration * (m.isWhipped ? 0.3 : 0.12);
-      const baseHeight = Math.min(0.84, 0.11 + m.volume * 0.46 + aeratedBoost);
-      const rimRad = bowlRadiusAtHeight(baseHeight) * 0.96;
+      // Volume + whipped aeration raises the height inside the bowl
+      const aeratedBoost = m.aeration * (m.isWhipped ? 0.28 : 0.14);
+      const baseHeight = Math.min(0.84, 0.16 + m.volume * 0.48 + aeratedBoost);
+      const rimRad = bowlRadiusAtHeight(baseHeight) * 0.975;
 
       // Swirl phase speed matches planetary RPM
       this.swirlPhase += (state.effectiveRpm / 60) * Math.PI * 2 * dt * 0.55;
+      this.swirlTex.rotation = -this.swirlPhase * 0.75;
 
       const pos = this.mixtureGeo.attributes.position as THREE.BufferAttribute;
       const arr = pos.array as Float32Array;
-      const spinAmp = Math.min(1, state.effectiveSpeed / 6);
+      const spinAmp = Math.min(1, state.effectiveRpm / 110);
       const isDough = m.isDough || state.tool === 'dough-hook';
       const overmixGrain = m.overmixed;
 
       for (let i = 0; i < this.baseCoords.length; i++) {
-        const { rNorm, theta } = this.baseCoords[i];
-        const rad = rNorm * rimRad;
+        const { rNorm, theta, isSkirt } = this.baseCoords[i];
+        const rad = isSkirt ? bowlRadiusAtHeight(Math.max(0.05, baseHeight - 0.11)) * 0.95 : rNorm * rimRad;
         const x = Math.cos(theta) * rad;
         const z = Math.sin(theta) * rad;
+
+        if (isSkirt) {
+          arr[i * 3] = x;
+          arr[i * 3 + 1] = Math.max(0.04, baseHeight - 0.11);
+          arr[i * 3 + 2] = z;
+          continue;
+        }
 
         // Swirl vortex depression in center + outer wall wave at higher speeds
         const spiral = Math.sin(theta * 3 - this.swirlPhase * 2.2 + rNorm * 5.0);
@@ -213,8 +300,7 @@ export class BowlSimulator {
         } else {
           // Creamy batter vortex ridges
           const vortex = (rNorm * rNorm - 0.45) * 0.12 * spinAmp;
-          const ridge = spiral * 0.032 * spinAmp + ripple * 0.015 * spinAmp;
-          // Unmixed mound in middle before incorporated
+          const ridge = spiral * 0.036 * spinAmp + ripple * 0.018 * spinAmp;
           const mound = (1 - rNorm) * m.unmixedDry * 0.085;
           y = baseHeight + vortex + ridge + mound;
         }
@@ -235,24 +321,55 @@ export class BowlSimulator {
       pos.needsUpdate = true;
       this.mixtureGeo.computeVertexNormals();
 
-      // Blend color smoothly (brighter / whiter as whipped air incorporates!)
-      const aerLift = m.aeration * 0.28;
-      const rr = Math.min(255, m.color.r + (255 - m.color.r) * aerLift) / 255;
-      const gg = Math.min(255, m.color.g + (252 - m.color.g) * aerLift) / 255;
-      const bb = Math.min(255, m.color.b + (246 - m.color.b) * aerLift) / 255;
-      this.mixtureMat.color.setRGB(rr, gg, bb);
+      // Blend color smoothly with boosted saturation so batters look rich & golden, never washed out
+      const aerLift = m.aeration * 0.18;
+      const tmpColor = new THREE.Color(
+        Math.min(255, m.color.r + (255 - m.color.r) * aerLift) / 255,
+        Math.min(255, m.color.g + (248 - m.color.g) * aerLift) / 255,
+        Math.min(255, m.color.b + (226 - m.color.b) * aerLift) / 255,
+      );
+      const hsl = { h: 0, s: 0, l: 0 };
+      tmpColor.getHSL(hsl);
+      tmpColor.setHSL(hsl.h, Math.min(0.75, hsl.s * 1.38 + (m.isWhipped ? 0 : 0.08)), Math.min(0.86, hsl.l * 0.92));
+      this.mixtureMat.color.copy(tmpColor);
+
+      // Update unmixed ingredient chunks that sink & shrink as homogeneity rises
+      const chunkVis = Math.max(0, 1 - m.homogeneity * 1.15);
+      const hasButter = state.ingredientsAdded.butter > 0;
+      const hasEggs = state.ingredientsAdded.eggs > 0;
+      const hasCocoa = state.ingredientsAdded.cocoa > 0;
+      this.chunkMeshes.forEach((c, idx) => {
+        if (chunkVis <= 0.06 || state.mixProgress > 72) {
+          c.mesh.visible = false;
+          return;
+        }
+        c.mesh.visible = true;
+        const a = c.angle + this.swirlPhase * 0.9;
+        const r = c.dist * (rimRad / 0.62);
+        c.mesh.position.set(
+          Math.cos(a) * r,
+          baseHeight + 0.015 * chunkVis - (1 - chunkVis) * 0.04,
+          Math.sin(a) * r,
+        );
+        const s = 0.55 + chunkVis * 0.65;
+        c.mesh.scale.set(1.15 * s, 0.55 * s, 0.95 * s);
+        if (idx % 3 === 0 && hasButter) c.mat.color.set('#f5c94c');
+        else if (idx % 3 === 1 && hasEggs) c.mat.color.set('#f09d1f');
+        else if (hasCocoa) c.mat.color.set('#5a321f');
+        else c.mat.color.set('#e8dfc8');
+      });
 
       // Roughness shifts from matte dry flour -> glossy batter/peaks -> grainy overmixed
       const targetRough =
         m.overmixed > 0.25
           ? 0.72 + m.overmixed * 0.2
           : m.unmixedDry > 0.25
-            ? 0.88
+            ? 0.85
             : m.isWhipped
               ? 0.34
               : m.isDough
                 ? 0.56
-                : 0.24;
+                : 0.22;
       this.mixtureMat.roughness +=
         (targetRough - this.mixtureMat.roughness) * Math.min(1, dt * 4);
     }

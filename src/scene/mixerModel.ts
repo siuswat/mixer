@@ -121,13 +121,15 @@ function buildExtrudedRoundedBox(
 
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: d,
+    curveSegments: 24,
     bevelEnabled: true,
-    bevelSegments: 4,
+    bevelSegments: 8,
     steps: 1,
     bevelSize: 0.055,
     bevelThickness: 0.055,
   });
   geo.center();
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -156,9 +158,9 @@ export class KenwoodMixerModel {
 
     // Signature Kenwood KVL4100S Silver die-cast brushed metal
     const silverMetal = new THREE.MeshStandardMaterial({
-      color: '#cfd4da',
-      metalness: 0.72,
-      roughness: 0.34,
+      color: '#c2c8d0',
+      metalness: 0.78,
+      roughness: 0.28,
       bumpMap,
       bumpScale: 0.008,
       roughnessMap,
@@ -173,19 +175,21 @@ export class KenwoodMixerModel {
 
     // Brushed stainless steel bowl exterior
     const bowlOuterMat = new THREE.MeshStandardMaterial({
-      color: '#dcdfe4',
+      color: '#cfd5dc',
       metalness: 0.88,
       roughness: 0.22,
       bumpMap,
-      bumpScale: 0.006,
+      bumpScale: 0.008,
       side: THREE.FrontSide,
     });
 
-    // High-polish bowl interior
+    // High-polish bowl interior with deeper steel contrast
     const bowlInnerMat = new THREE.MeshStandardMaterial({
-      color: '#e6eaef',
-      metalness: 0.95,
-      roughness: 0.12,
+      color: '#c8d0d9',
+      metalness: 0.94,
+      roughness: 0.16,
+      bumpMap,
+      bumpScale: 0.004,
       side: THREE.BackSide,
     });
 
@@ -196,11 +200,11 @@ export class KenwoodMixerModel {
       metalness: 0.12,
     });
 
-    // Coated aluminium beater/hook finish
+    // Contrasting satin gunmetal/champagne aluminium beater & hook finish
     const coatedAlum = new THREE.MeshStandardMaterial({
-      color: '#c4c9cf',
-      metalness: 0.58,
-      roughness: 0.28,
+      color: '#9aa3ae',
+      metalness: 0.82,
+      roughness: 0.25,
     });
 
     this.powerRingMat = new THREE.MeshStandardMaterial({
@@ -262,32 +266,32 @@ export class KenwoodMixerModel {
     tower.receiveShadow = true;
     this.root.add(tower);
 
-    // Subtle vertical seam recess on rear tower
+    // Subtle vertical seam recess flush with tower/head junction
     const towerAccent = new THREE.Mesh(
-      new THREE.BoxGeometry(0.72, 0.04, 1.06),
+      new THREE.BoxGeometry(0.68, 0.032, 0.98),
       darkTrim,
     );
-    towerAccent.position.set(0.84, 1.48, 0);
+    towerAccent.position.set(0.84, 1.49, 0);
     this.root.add(towerAccent);
 
     // --- 3. SIDE SPEED DIAL (KVL4100S Rotary Control on front face +Z) ---
     const scaleTex = createDialScaleTexture();
     const scalePlate = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.56, 0.56),
+      new THREE.PlaneGeometry(0.54, 0.54),
       new THREE.MeshBasicMaterial({ map: scaleTex, transparent: true }),
     );
-    scalePlate.position.set(0.84, 0.88, 0.54);
+    scalePlate.position.set(0.88, 0.88, 0.53);
     this.root.add(scalePlate);
 
     // Subtle glowing ring around dial
     const powerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.185, 0.012, 12, 40),
+      new THREE.TorusGeometry(0.175, 0.012, 12, 40),
       this.powerRingMat,
     );
-    powerRing.position.set(0.84, 0.88, 0.535);
+    powerRing.position.set(0.88, 0.88, 0.525);
     this.root.add(powerRing);
 
-    this.dialGroup.position.set(0.84, 0.88, 0.545);
+    this.dialGroup.position.set(0.88, 0.88, 0.535);
     const dialBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.165, 0.175, 0.12, 36),
       chrome,
@@ -383,11 +387,11 @@ export class KenwoodMixerModel {
       transparent: true,
     });
     const badgeFront = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.37), badgeMat);
-    badgeFront.position.set(-0.82, 0.31, 0.505);
+    badgeFront.position.set(-0.82, 0.31, 0.498);
     this.headPivot.add(badgeFront);
 
     const badgeBack = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.37), badgeMat);
-    badgeBack.position.set(-0.82, 0.31, -0.505);
+    badgeBack.position.set(-0.82, 0.31, -0.498);
     badgeBack.rotation.y = Math.PI;
     this.headPivot.add(badgeBack);
 
@@ -521,61 +525,95 @@ export class KenwoodMixerModel {
     chromeMat: THREE.Material,
   ): THREE.Group {
     const g = new THREE.Group();
+
+    // Machined drive shaft & collar
     const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, 0.18, 14),
+      new THREE.CylinderGeometry(0.028, 0.032, 0.22, 18),
       chromeMat,
     );
-    shaft.position.y = -0.08;
+    shaft.position.y = -0.09;
     g.add(shaft);
 
-    // Signature Kenwood K-Beater flat trapezoidal frame + inner K struts
-    const kShape = new THREE.Shape();
-    kShape.moveTo(0, 0);
-    kShape.lineTo(0.28, -0.14);
-    kShape.quadraticCurveTo(0.38, -0.22, 0.34, -0.45);
-    kShape.lineTo(0.22, -0.78);
-    kShape.quadraticCurveTo(0, -0.89, -0.22, -0.78);
-    kShape.lineTo(-0.34, -0.45);
-    kShape.quadraticCurveTo(-0.38, -0.22, -0.28, -0.14);
-    kShape.closePath();
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.068, 0.052, 0.065, 20),
+      metalMat,
+    );
+    collar.position.y = -0.18;
+    collar.castShadow = true;
+    g.add(collar);
 
-    // Cutout 1 (top triangle)
-    const holeTop = new THREE.Path();
-    holeTop.moveTo(0, -0.1);
-    holeTop.lineTo(0.18, -0.24);
-    holeTop.lineTo(-0.18, -0.24);
-    holeTop.closePath();
-    kShape.holes.push(holeTop);
+    // Slender, sculpted outer U-frame loop (matches real Kenwood K-Beater silhouette)
+    const outerCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.19, 0),
+      new THREE.Vector3(0.2, -0.27, 0),
+      new THREE.Vector3(0.26, -0.46, 0),
+      new THREE.Vector3(0.22, -0.72, 0),
+      new THREE.Vector3(0.11, -0.9, 0),
+      new THREE.Vector3(0, -0.95, 0),
+      new THREE.Vector3(-0.11, -0.9, 0),
+      new THREE.Vector3(-0.22, -0.72, 0),
+      new THREE.Vector3(-0.26, -0.46, 0),
+      new THREE.Vector3(-0.2, -0.27, 0),
+      new THREE.Vector3(0, -0.19, 0),
+    ]);
+    const outerMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(outerCurve, 44, 0.024, 10, false),
+      metalMat,
+    );
+    outerMesh.scale.set(1.0, 1.0, 0.72);
+    outerMesh.castShadow = true;
+    g.add(outerMesh);
 
-    // Cutout 2 (left K cavity)
-    const holeLeft = new THREE.Path();
-    holeLeft.moveTo(-0.24, -0.32);
-    holeLeft.lineTo(-0.07, -0.46);
-    holeLeft.lineTo(-0.18, -0.68);
-    holeLeft.lineTo(-0.26, -0.48);
-    holeLeft.closePath();
-    kShape.holes.push(holeLeft);
+    // Vertical spine of the K
+    const spineCurve = new THREE.LineCurve3(
+      new THREE.Vector3(-0.08, -0.23, 0),
+      new THREE.Vector3(-0.08, -0.91, 0),
+    );
+    const spineMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(spineCurve, 8, 0.02, 8, false),
+      metalMat,
+    );
+    spineMesh.scale.set(1.0, 1.0, 0.72);
+    spineMesh.castShadow = true;
+    g.add(spineMesh);
 
-    // Cutout 3 (right K cavity)
-    const holeRight = new THREE.Path();
-    holeRight.moveTo(0.24, -0.32);
-    holeRight.lineTo(0.26, -0.48);
-    holeRight.lineTo(0.18, -0.68);
-    holeRight.lineTo(0.07, -0.46);
-    holeRight.closePath();
-    kShape.holes.push(holeRight);
+    // Upper diagonal K arm
+    const upperArm = new THREE.LineCurve3(
+      new THREE.Vector3(-0.08, -0.57, 0),
+      new THREE.Vector3(0.23, -0.34, 0),
+    );
+    const upperMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(upperArm, 8, 0.019, 8, false),
+      metalMat,
+    );
+    upperMesh.scale.set(1.0, 1.0, 0.72);
+    upperMesh.castShadow = true;
+    g.add(upperMesh);
 
-    const kGeo = new THREE.ExtrudeGeometry(kShape, {
-      depth: 0.045,
-      bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.012,
-      bevelSegments: 2,
-    });
-    kGeo.translate(0, -0.12, -0.0225);
-    const kMesh = new THREE.Mesh(kGeo, metalMat);
-    kMesh.castShadow = true;
-    g.add(kMesh);
+    // Lower diagonal K arm
+    const lowerArm = new THREE.LineCurve3(
+      new THREE.Vector3(-0.08, -0.57, 0),
+      new THREE.Vector3(0.18, -0.82, 0),
+    );
+    const lowerMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(lowerArm, 8, 0.019, 8, false),
+      metalMat,
+    );
+    lowerMesh.scale.set(1.0, 1.0, 0.72);
+    lowerMesh.castShadow = true;
+    g.add(lowerMesh);
+
+    // Left horizontal stabilizer brace
+    const brace = new THREE.LineCurve3(
+      new THREE.Vector3(-0.24, -0.57, 0),
+      new THREE.Vector3(-0.08, -0.57, 0),
+    );
+    const braceMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(brace, 6, 0.018, 8, false),
+      metalMat,
+    );
+    braceMesh.scale.set(1.0, 1.0, 0.72);
+    g.add(braceMesh);
 
     return g;
   }

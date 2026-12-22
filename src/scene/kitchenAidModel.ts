@@ -150,16 +150,16 @@ export class KitchenAidMixerModel {
     });
 
     const bowlOuterMat = new THREE.MeshStandardMaterial({
-      color: '#e8edf2',
-      metalness: 0.96,
-      roughness: 0.12,
+      color: '#cfd5dc',
+      metalness: 0.92,
+      roughness: 0.16,
       side: THREE.FrontSide,
     });
 
     const bowlInnerMat = new THREE.MeshStandardMaterial({
-      color: '#eff3f7',
+      color: '#c8d0d9',
       metalness: 0.95,
-      roughness: 0.14,
+      roughness: 0.16,
       side: THREE.BackSide,
     });
 
@@ -242,28 +242,29 @@ export class KitchenAidMixerModel {
     neck.receiveShadow = true;
     this.root.add(neck);
 
-    // Chrome hinge collar between neck and tilt head
+    // Chrome hinge collar seated flush between neck and tilt head
     const collar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.44, 0.45, 0.07, 32),
+      new THREE.CylinderGeometry(0.45, 0.45, 0.11, 32),
       chrome,
     );
     collar.scale.set(1.06, 1, 0.88);
-    collar.position.set(0.84, 1.49, 0);
+    collar.position.set(0.84, 1.54, 0);
     this.root.add(collar);
 
-    // --- 3. HEAD-LOCK LEVER (RIGHT-FRONT OF NECK SEAM) ---
-    this.lockLeverGroup.position.set(0.48, 1.41, 0.39);
+    // --- 3. HEAD-LOCK LEVER (REAR NECK SEAM, CLEAR OF BOWL RIM) ---
+    this.lockLeverGroup.position.set(0.62, 1.44, 0.36);
     const lockStem = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.02, 0.14, 12),
+      new THREE.CylinderGeometry(0.018, 0.018, 0.1, 12),
       chrome,
     );
     lockStem.rotation.x = Math.PI / 2;
     this.lockLeverGroup.add(lockStem);
     const lockKnob = new THREE.Mesh(
-      new THREE.SphereGeometry(0.045, 16, 12),
-      darkRubber,
+      new THREE.CylinderGeometry(0.032, 0.032, 0.028, 16),
+      chrome,
     );
-    lockKnob.position.z = 0.08;
+    lockKnob.rotation.x = Math.PI / 2;
+    lockKnob.position.z = 0.055;
     this.lockLeverGroup.add(lockKnob);
     this.root.add(this.lockLeverGroup);
 
@@ -312,26 +313,26 @@ export class KitchenAidMixerModel {
     apron.castShadow = true;
     this.headPivot.add(apron);
 
-    // Polished Chrome Trim Band wrapping around lower mid-section of head
+    // Rounded Chrome Trim Band wrapping tightly around the bullet head contour
     const trimBand = new THREE.Mesh(
-      new THREE.BoxGeometry(2.12, 0.19, 0.89),
+      buildRoundedBase(1.94, 0.18, 0.78, 0.08),
       chrome,
     );
-    trimBand.position.set(-0.78, 0.25, 0);
+    trimBand.position.set(-0.78, 0.28, 0);
     this.headPivot.add(trimBand);
 
-    // Brand decals on both sides of the trim band
+    // Curved-edge brand decals seated cleanly on the rounded trim band
     const bandTex = createTrimBandTexture();
     const bandMat = new THREE.MeshBasicMaterial({
       map: bandTex,
       transparent: true,
     });
-    const bandFront = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.185), bandMat);
-    bandFront.position.set(-0.78, 0.25, 0.448);
+    const bandFront = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.17), bandMat);
+    bandFront.position.set(-0.78, 0.28, 0.453);
     this.headPivot.add(bandFront);
 
-    const bandBack = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.185), bandMat);
-    bandBack.position.set(-0.78, 0.25, -0.448);
+    const bandBack = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.17), bandMat);
+    bandBack.position.set(-0.78, 0.28, -0.453);
     bandBack.rotation.y = Math.PI;
     this.headPivot.add(bandBack);
 
@@ -487,6 +488,7 @@ export class KitchenAidMixerModel {
       new THREE.TubeGeometry(handleCurve, 28, 0.044, 12, false),
       chrome,
     );
+    handleMesh.rotation.y = -0.35;
     handleMesh.castShadow = true;
     bowlGroup.add(handleMesh);
 
@@ -683,7 +685,7 @@ export class KitchenAidMixerModel {
     this.headPivot.rotation.z = this.currentHeadAngle;
 
     // Head-lock lever slide
-    this.lockLeverGroup.position.x = 0.48 + (state.headLifted ? 0.08 : 0);
+    this.lockLeverGroup.position.x = 0.62 + (state.headLifted ? 0.06 : 0);
 
     // 2. 10-speed slide lever position (-1.08 = O, -0.48 = 10)
     const spdNorm = Math.min(1, (state.pulsing ? 10 : state.speed) / 10);

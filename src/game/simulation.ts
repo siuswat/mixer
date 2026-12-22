@@ -291,8 +291,8 @@ export class MixerSimulation {
     const flourRatio = (counts.flour * INGREDIENTS.flour.volume) / totalWeight;
     const yeastBoost = counts.yeast > 0 ? 0.16 : 0;
     const dryPenalty =
-      counts.flour >= 2 && counts.milk + counts.cream + counts.eggs <= 2
-        ? 0.22
+      counts.flour >= 2 && counts.milk + counts.cream + counts.eggs <= 1
+        ? 0.14
         : 0;
 
     this.state.mixture.viscosity = clamp(
@@ -362,7 +362,7 @@ export class MixerSimulation {
       );
       const targetWatts = (rawWatts1200 / 1200) * spec.maxWatts;
       s.motorWatts += (targetWatts - s.motorWatts) * Math.min(1, 6 * dt);
-      s.highLoadWarning = s.motorWatts > spec.maxWatts * 0.82;
+      s.highLoadWarning = s.motorWatts > spec.maxWatts * 0.9;
     }
 
     // Advance planetary motion angles
@@ -457,13 +457,18 @@ export class MixerSimulation {
       s.mixture.aeration = Math.max(0.2, s.mixture.aeration - 0.06 * dt);
     }
 
-    // Mix progress advances into 80..110 sweet spot, and beyond 115 if left spinning
+    // Mix progress advances into 80..110 sweet spot, and beyond 115 if left spinning.
+    // In Challenge mode, cap at 74% until all required recipe ingredients are in the bowl.
+    const hasMissingRequired =
+      isChallenge &&
+      recipe.ingredients.some((req) => s.ingredientsAdded[req.id] < req.qty);
+    const maxProg = hasMissingRequired ? 74 : 140;
     const baseMixSpeed = (2.6 + scaledSpeed * 1.25) * toolEff;
     const batchDamping = clamp(1.12 - s.mixture.volume * 0.28, 0.65, 1.08);
     s.mixProgress = clamp(
       s.mixProgress + baseMixSpeed * batchDamping * dt,
       0,
-      140,
+      maxProg,
     );
 
     if (s.mixProgress >= 80 && s.mixProgress <= 112) {

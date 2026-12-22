@@ -437,10 +437,12 @@ button:active {
 .gauge-head {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   font-size: 10px;
   font-weight: 700;
   color: var(--text-muted);
   letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .bar-track {
