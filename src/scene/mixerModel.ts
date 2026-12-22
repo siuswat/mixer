@@ -81,8 +81,8 @@ function createDialScaleTexture(): THREE.CanvasTexture {
 
   labels.forEach((lbl, i) => {
     const angle = (-Math.PI * 0.75) + (i / (labels.length - 1)) * (Math.PI * 1.5);
-    const rx = Math.sin(angle) * 102;
-    const ry = -Math.cos(angle) * 102;
+    const rx = Math.sin(angle) * 108;
+    const ry = -Math.cos(angle) * 108;
     ctx.fillStyle = lbl === 'P' ? '#b83228' : lbl === 'O' ? '#40454d' : '#1e2228';
     ctx.fillText(lbl, rx, ry);
 
@@ -90,8 +90,8 @@ function createDialScaleTexture(): THREE.CanvasTexture {
     ctx.strokeStyle = lbl === 'P' ? '#b83228' : '#353a42';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(Math.sin(angle) * 76, -Math.cos(angle) * 76);
-    ctx.lineTo(Math.sin(angle) * 86, -Math.cos(angle) * 86);
+    ctx.moveTo(Math.sin(angle) * 80, -Math.cos(angle) * 80);
+    ctx.lineTo(Math.sin(angle) * 90, -Math.cos(angle) * 90);
     ctx.stroke();
   });
 
@@ -229,13 +229,13 @@ export class KenwoodMixerModel {
       this.root.add(foot);
     }
 
-    // Main horizontal base slab
+    // Main horizontal base slab (w=X, h=Z after 90° X-rotation, d=Y thickness)
     const baseSlab = new THREE.Mesh(
-      buildExtrudedRoundedBox(2.65, 0.16, 1.18, 0.42),
+      buildExtrudedRoundedBox(2.62, 1.18, 0.07, 0.42),
       silverMetal,
     );
     baseSlab.rotation.x = Math.PI / 2;
-    baseSlab.position.set(-0.02, 0.14, 0);
+    baseSlab.position.set(-0.02, 0.135, 0);
     baseSlab.castShadow = true;
     baseSlab.receiveShadow = true;
     this.root.add(baseSlab);
@@ -277,10 +277,10 @@ export class KenwoodMixerModel {
     // --- 3. SIDE SPEED DIAL (KVL4100S Rotary Control on front face +Z) ---
     const scaleTex = createDialScaleTexture();
     const scalePlate = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.54, 0.54),
+      new THREE.PlaneGeometry(0.62, 0.62),
       new THREE.MeshBasicMaterial({ map: scaleTex, transparent: true }),
     );
-    scalePlate.position.set(0.88, 0.88, 0.53);
+    scalePlate.position.set(0.86, 0.88, 0.53);
     this.root.add(scalePlate);
 
     // Subtle glowing ring around dial
@@ -288,10 +288,10 @@ export class KenwoodMixerModel {
       new THREE.TorusGeometry(0.175, 0.012, 12, 40),
       this.powerRingMat,
     );
-    powerRing.position.set(0.88, 0.88, 0.525);
+    powerRing.position.set(0.86, 0.88, 0.525);
     this.root.add(powerRing);
 
-    this.dialGroup.position.set(0.88, 0.88, 0.535);
+    this.dialGroup.position.set(0.86, 0.88, 0.535);
     const dialBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.165, 0.175, 0.12, 36),
       chrome,

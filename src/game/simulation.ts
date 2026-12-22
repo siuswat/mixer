@@ -301,7 +301,8 @@ export class MixerSimulation {
       1.2,
     );
     this.state.mixture.isDough =
-      counts.flour >= 2 && (counts.yeast > 0 || this.state.mixture.viscosity > 0.56);
+      counts.flour >= 2 &&
+      (counts.yeast > 0 || (counts.sugar === 0 && this.state.mixture.viscosity > 0.72));
     this.state.mixture.isWhipped =
       aeratableVol / totalWeight > 0.4 && counts.flour === 0;
   }

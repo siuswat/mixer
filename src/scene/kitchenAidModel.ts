@@ -199,13 +199,13 @@ export class KitchenAidMixerModel {
       this.root.add(foot);
     }
 
-    // Rounded teardrop base slab
+    // Rounded teardrop base slab (top at y = 0.225, cleanly below bowl bottom y = 0.25)
     const baseSlab = new THREE.Mesh(
-      buildRoundedBase(2.6, 1.18, 0.15, 0.52),
+      buildRoundedBase(2.6, 1.18, 0.06, 0.52),
       artisanBlue,
     );
     baseSlab.rotation.x = Math.PI / 2;
-    baseSlab.position.set(-0.02, 0.14, 0);
+    baseSlab.position.set(-0.02, 0.135, 0);
     baseSlab.castShadow = true;
     baseSlab.receiveShadow = true;
     this.root.add(baseSlab);
