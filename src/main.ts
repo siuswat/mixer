@@ -4,7 +4,6 @@ import { MIXER_SPECS } from './game/mixers';
 import { RECIPES } from './game/recipes';
 import { MixerSimulation } from './game/simulation';
 import { BowlSimulator } from './scene/bowlSim';
-import { BakerCharacter } from './scene/baker';
 import { KitchenScene } from './scene/kitchen';
 import { KitchenAidMixerModel } from './scene/kitchenAidModel';
 import { KenwoodMixerModel } from './scene/mixerModel';
@@ -23,9 +22,6 @@ kitchen.scene.add(kitchenAidModel.root);
 
 const bowlSim = new BowlSimulator(kenwoodModel.bowlCenterWorld);
 kitchen.scene.add(bowlSim.group);
-
-const baker = new BakerCharacter();
-kitchen.scene.add(baker.root);
 
 const sound = new SoundEngine();
 
@@ -49,7 +45,6 @@ sim.onEvent((ev) => {
     case 'pour':
       if (ev.ingredient) bowlSim.spawnIngredientPour(ev.ingredient);
       if (ev.sound) sound.playPour(ev.sound);
-      baker.triggerPourGesture();
       break;
     case 'complete':
       sound.playCompleteChord();
@@ -190,7 +185,6 @@ function animate(now: number): void {
     kitchenAidModel.update(sim.state, dt);
   }
   bowlSim.update(sim.state, dt);
-  baker.update(sim.state, dt);
   sound.updateMotor(sim.state.effectiveSpeed, sim.state.motorWatts, activeSpec.maxSpeed, activeSpec.maxWatts);
   kitchen.update(dt);
 
