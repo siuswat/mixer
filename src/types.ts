@@ -16,7 +16,7 @@ export type IngredientId =
 
 export type GameMode = 'challenge' | 'sandbox';
 
-export type CameraPreset = 'hero' | 'bowl' | 'dial' | 'side';
+export type CameraPreset = 'hero' | 'bowl' | 'dial' | 'side' | 'kitchen';
 
 export type PourSoundType = 'powder' | 'liquid' | 'solid';
 

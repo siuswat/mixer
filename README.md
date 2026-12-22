@@ -42,6 +42,6 @@ npm run build
 | `Space` (hold) | Pulse / Boost function |
 | `H` | Lift / lower mixer head (safety interlock stops motor) |
 | `G` | Toggle transparent splashguard |
-| `V` | Cycle camera presets (`Hero`, `Bowl`, `Dial`, `Side`) |
+| `V` | Cycle camera presets (`Hero`, `Bowl`, `Dial`, `Side`, `Kitchen`) |
 | `M` | Mute / unmute audio |
 | Drag / Scroll | Orbit and zoom camera |

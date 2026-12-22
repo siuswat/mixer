@@ -87,6 +87,7 @@ export class MixerHud {
             <button class="btn" data-cam="bowl">Bowl</button>
             <button class="btn" data-cam="dial">Dial</button>
             <button class="btn" data-cam="side">Side</button>
+            <button class="btn" data-cam="kitchen">Kitchen</button>
           </div>
           <button class="btn btn-outline" id="mute-btn" title="Mute (M)">🔊</button>
           <button class="btn btn-outline" id="reset-btn">Reset Bowl</button>
@@ -193,6 +194,7 @@ export class MixerHud {
       bowl: this.q('[data-cam="bowl"]'),
       dial: this.q('[data-cam="dial"]'),
       side: this.q('[data-cam="side"]'),
+      kitchen: this.q('[data-cam="kitchen"]'),
     };
     (Object.keys(this.camBtns) as CameraPreset[]).forEach((c) => {
       this.camBtns[c].addEventListener('click', () => this.cb.onCameraPreset(c));
