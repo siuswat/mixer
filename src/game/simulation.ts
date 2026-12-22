@@ -188,9 +188,13 @@ export class MixerSimulation {
       this.state.hint = 'Lower the mixer head first (H) before starting the motor!';
       return;
     }
-    if (this.state.speed !== clamped) {
-      this.state.speed = clamped;
-      this.emit({ type: 'dial', speed: clamped });
+    const target =
+      clamped > 0 && this.state.speed === clamped && !this.state.pulsing
+        ? 0
+        : clamped;
+    if (this.state.speed !== target) {
+      this.state.speed = target;
+      this.emit({ type: 'dial', speed: target });
     }
     this.updateHint();
   }
