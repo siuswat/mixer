@@ -87,8 +87,8 @@ function createRealisticFaceTexture(): THREE.CanvasTexture {
   ctx.fillRect(0, h * 0.72, w, h * 0.28);
 
   const cx = w * 0.5;
-  const eyeY = h * 0.46;
-  const eyeDX = 52;
+  const eyeY = h * 0.5; // equator = zero vertical compression!
+  const eyeDX = 64;
 
   // Soft brow bone shadow & cheekbone warmth
   for (const side of [-1, 1]) {
@@ -221,58 +221,50 @@ function createRealisticFaceTexture(): THREE.CanvasTexture {
   }
 
   // Subtle nose base shadow & nostrils
-  const noseBaseY = eyeY + 58;
-  ctx.fillStyle = 'rgba(112, 62, 42, 0.34)';
+  const noseBaseY = eyeY + 48;
+  ctx.fillStyle = 'rgba(112, 62, 42, 0.3)';
   ctx.beginPath();
   ctx.ellipse(cx - 10, noseBaseY + 2, 7, 3.8, 0.25, 0, Math.PI * 2);
   ctx.ellipse(cx + 10, noseBaseY + 2, 7, 3.8, -0.25, 0, Math.PI * 2);
   ctx.fill();
 
-  // Gentle natural lips & warm subtle smile
-  const mouthY = eyeY + 98;
+  // Gentle natural lips & warm subtle smile (balanced lower-face placement)
+  const mouthY = h * 0.675;
   // Upper lip
   ctx.fillStyle = '#b96d60';
   ctx.beginPath();
-  ctx.moveTo(cx - 32, mouthY);
-  ctx.quadraticCurveTo(cx - 12, mouthY - 10, cx, mouthY - 6);
-  ctx.quadraticCurveTo(cx + 12, mouthY - 10, cx + 32, mouthY);
-  ctx.quadraticCurveTo(cx, mouthY + 4, cx - 32, mouthY);
+  ctx.moveTo(cx - 42, mouthY);
+  ctx.quadraticCurveTo(cx - 16, mouthY - 12, cx, mouthY - 7);
+  ctx.quadraticCurveTo(cx + 16, mouthY - 12, cx + 42, mouthY);
+  ctx.quadraticCurveTo(cx, mouthY + 5, cx - 42, mouthY);
   ctx.closePath();
   ctx.fill();
 
   // Lower lip
-  ctx.fillStyle = '#ca7f72';
+  ctx.fillStyle = '#cb8174';
   ctx.beginPath();
-  ctx.moveTo(cx - 30, mouthY + 1);
-  ctx.quadraticCurveTo(cx, mouthY + 16, cx + 30, mouthY + 1);
-  ctx.quadraticCurveTo(cx, mouthY + 5, cx - 30, mouthY + 1);
+  ctx.moveTo(cx - 40, mouthY + 1);
+  ctx.quadraticCurveTo(cx, mouthY + 18, cx + 40, mouthY + 1);
+  ctx.quadraticCurveTo(cx, mouthY + 6, cx - 40, mouthY + 1);
   ctx.closePath();
   ctx.fill();
 
-  // Subtle parted shadow line
+  // Subtle parted smile shadow line
   ctx.strokeStyle = 'rgba(98, 46, 38, 0.72)';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(cx - 32, mouthY);
-  ctx.quadraticCurveTo(cx, mouthY + 5, cx + 32, mouthY);
+  ctx.moveTo(cx - 42, mouthY);
+  ctx.quadraticCurveTo(cx, mouthY + 6, cx + 42, mouthY);
   ctx.stroke();
 
-  // Natural light jawline stubble hint / warm beard shadow for realism
-  const stubble = ctx.createRadialGradient(cx, mouthY + 22, 12, cx, mouthY + 22, 72);
-  stubble.addColorStop(0, 'rgba(68, 48, 38, 0.08)');
+  // Subtle warm chin & jawline contour shadow
+  const stubble = ctx.createRadialGradient(cx, mouthY + 28, 12, cx, mouthY + 28, 72);
+  stubble.addColorStop(0, 'rgba(68, 48, 38, 0.06)');
   stubble.addColorStop(1, 'rgba(68, 48, 38, 0)');
   ctx.fillStyle = stubble;
   ctx.beginPath();
-  ctx.ellipse(cx, mouthY + 22, 78, 50, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, mouthY + 28, 78, 50, 0, 0, Math.PI * 2);
   ctx.fill();
-
-  // Soft sideburns near cheeks
-  ctx.fillStyle = '#33241c';
-  for (const side of [-1, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(cx + side * 124, eyeY + 18, 12, 42, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -615,21 +607,21 @@ export class BakerCharacter {
     headMesh.castShadow = true;
     this.headGroup.add(headMesh);
 
-    // Subtle 3D sculpted nose bridge & tip
+    // Subtle 3D sculpted nose bridge & tip (aligned with equator eyes at y=0)
     const noseBridge = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.018, 0.068, 6, 10),
+      new THREE.CapsuleGeometry(0.017, 0.064, 6, 10),
       skinMat,
     );
-    noseBridge.position.set(0, -0.015, 0.244);
+    noseBridge.position.set(0, -0.028, 0.244);
     noseBridge.rotation.x = -0.22;
     this.headGroup.add(noseBridge);
 
     const noseTip = new THREE.Mesh(
-      new THREE.SphereGeometry(0.026, 12, 10),
+      new THREE.SphereGeometry(0.025, 12, 10),
       skinMat,
     );
-    noseTip.scale.set(1.15, 0.85, 1.0);
-    noseTip.position.set(0, -0.056, 0.262);
+    noseTip.scale.set(1.15, 0.82, 1.0);
+    noseTip.position.set(0, -0.068, 0.26);
     this.headGroup.add(noseTip);
 
     // Realistic sculpted ears
@@ -639,43 +631,45 @@ export class BakerCharacter {
         skinMat,
       );
       ear.scale.set(0.45, 1.15, 0.8);
-      ear.position.set(side * 0.215, 0.01, -0.015);
+      ear.position.set(side * 0.215, 0.0, -0.018);
       this.headGroup.add(ear);
     }
 
-    // Blinking upper eyelids seated lightly over eye plane
+    // Blinking upper eyelids aligned with equator eyes
     for (const side of [-1, 1]) {
       const lid = new THREE.Mesh(
         new THREE.SphereGeometry(0.032, 10, 8),
         skinMat,
       );
       lid.scale.set(1.15, 0.1, 0.35);
-      lid.position.set(side * 0.068, 0.032, 0.238);
+      lid.position.set(side * 0.072, 0.004, 0.241);
       this.headGroup.add(lid);
       this.eyelids.push(lid);
     }
 
-    // Layered dark brown hair covering back/sides cleanly below toque band
+    // Layered dark brown hair covering crown/back cleanly above forehead & eyebrows
     const hairBack = new THREE.Mesh(
-      new THREE.SphereGeometry(0.248, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      new THREE.SphereGeometry(0.248, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.5),
       hairMat,
     );
-    hairBack.scale.set(0.91, 1.08, 1.08);
-    hairBack.position.set(0, 0.045, -0.042);
-    hairBack.rotation.x = -0.52;
+    hairBack.scale.set(0.92, 1.08, 1.06);
+    hairBack.position.set(0, 0.078, -0.036);
+    hairBack.rotation.x = -0.38;
     this.headGroup.add(hairBack);
 
-    const napeHair = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.185, 0.145, 0.22, 20),
+    // Smooth back hairline taper behind ears
+    const backHair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 20, 14),
       hairMat,
     );
-    napeHair.position.set(0, -0.06, -0.105);
-    this.headGroup.add(napeHair);
+    backHair.scale.set(0.88, 0.95, 0.72);
+    backHair.position.set(0, 0.01, -0.105);
+    this.headGroup.add(backHair);
 
     // Classic Pleated Linen Chef Toque
     const toqueGeo = buildPleatedToqueGeometry();
     const toque = new THREE.Mesh(toqueGeo, toqueMat);
-    toque.position.set(0, 0.165, -0.015);
+    toque.position.set(0, 0.175, -0.018);
     toque.rotation.x = -0.12;
     toque.castShadow = true;
     this.headGroup.add(toque);
@@ -685,7 +679,7 @@ export class BakerCharacter {
       new THREE.CylinderGeometry(0.226, 0.218, 0.12, 32),
       coatMat,
     );
-    hatBand.position.set(0, 0.225, -0.022);
+    hatBand.position.set(0, 0.235, -0.025);
     hatBand.rotation.x = -0.12;
     this.headGroup.add(hatBand);
 
@@ -714,19 +708,28 @@ export class BakerCharacter {
 
       // Rolled-up elbow cuff
       const cuff = new THREE.Mesh(
-        new THREE.TorusGeometry(0.115, 0.028, 10, 20),
+        new THREE.TorusGeometry(0.115, 0.032, 10, 22),
         coatTrimMat,
       );
-      cuff.position.set(side * 0.02, -0.45, 0.17);
+      cuff.position.set(side * 0.02, -0.44, 0.16);
       cuff.rotation.x = Math.PI / 2 - 0.34;
       pivot.add(cuff);
 
-      // Natural tapered forearm reaching toward the prep table
-      const forearm = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.088, 0.068, 0.5, 16),
+      // Seamless elbow joint inside sleeve cuff (eliminates hollow mannequin gap)
+      const elbow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.098, 14, 12),
         skinMat,
       );
-      forearm.position.set(-side * 0.05, -0.5, 0.41);
+      elbow.position.set(side * 0.01, -0.44, 0.175);
+      elbow.castShadow = true;
+      pivot.add(elbow);
+
+      // Natural tapered forearm reaching seamlessly from elbow toward prep table
+      const forearm = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.068, 0.52, 16),
+        skinMat,
+      );
+      forearm.position.set(-side * 0.04, -0.5, 0.39);
       forearm.rotation.x = -1.25;
       forearm.rotation.z = side * 0.18;
       forearm.castShadow = true;
@@ -734,7 +737,7 @@ export class BakerCharacter {
 
       // Sculpted palm + fingers + thumb
       const hand = buildSculptedHand(skinMat, side);
-      hand.position.set(-side * 0.095, -0.57, 0.68);
+      hand.position.set(-side * 0.088, -0.575, 0.665);
       hand.rotation.y = -side * 0.2;
       pivot.add(hand);
 
